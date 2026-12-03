@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My Bookings & Digital Gate Passes</h1>
+<p class="subtitle">Personal eco-impact: <b>{{ impact.time_saved_mins }} mins</b> saved • <b>{{ impact.fuel_saved_liters }}L</b> fuel saved • <b>{{ impact.co2_saved_kg }} kg</b> CO₂ prevented</p>
+
+<div class="card table-wrap">
+    <table>
+        <tr>
+            <th>Pass ID</th>
+            <th>Space & Host</th>
+            <th>Bay & Vehicle</th>
+            <th>Window</th>
+            <th>Paid</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+        {% for b in bookings %}
+        <tr>
+            <td><b>{{ b['booking_ref'] }}</b><br><small style="color:var(--muted);">{{ b['transaction_id'] }}</small></td>
+            <td>{{ b['location_name'] }} ({{ b['city'] }})<br><small style="color:var(--muted);">Host: {{ b['host_name'] }} ({{ b['host_phone'] }})</small></td>
+            <td><b>{{ b['slot_code'] }}</b> ({{ b['slot_type'] }})<br>{{ b['vehicle_number'] }}</td>
+            <td>{{ b['start_time'] }}<br>→ {{ b['end_time'] }}</td>
+            <td><b>₹{{ b['total_amount'] }}</b><br><small>{{ b['payment_status'] }}</small></td>
+            <td>
+                {% if b['booking_status'] == 'Confirmed' %}<span class="badge badge-green">Active</span>
+                {% elif b['booking_status'] == 'Completed' %}<span class="badge badge-blue">Completed</span>
+                {% else %}<span class="badge badge-red">Cancelled</span>{% endif %}
+            </td>
+            <td>
+                <button type="button" class="btn btn-outline btn-sm"
+                        data-ref="{{ b['booking_ref'] }}"
+                        data-loc="{{ b['location_name'] }} ({{ b['city'] }})"
+                        data-slot="{{ b['slot_code'] }} — {{ b['slot_type'] }}"
+                        data-veh="{{ b['vehicle_number'] }}"
+                        data-win="{{ b['start_time'] }} to {{ b['end_time'] }}"
+                        onclick="openPassModal(this)">View QR Pass</button>
+
+                {% if b['booking_status'] == 'Confirmed' %}
+                    <form method="POST" action="/booking_action/{{ b['id'] }}" style="display:inline;">
+                        <input type="hidden" name="action" value="checkout">
+                        <input type="hidden" name="redirect_to" value="my_bookings">
+                        <button type="submit" class="btn btn-sm">Check-Out</button>
+                    </form>
+                    <form method="POST" action="/booking_action/{{ b['id'] }}" style="display:inline;">
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="redirect_to" value="my_bookings">
+                        <button type="submit" class="btn btn-outline btn-sm">Cancel</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No bookings yet. <a href="/">Explore available parking spaces →</a></td></tr>
+        {% endfor %}
+    </table>
+</div>
+
+<!-- Digital Entry/Exit Gate Pass Modal -->
+<div class="modal-backdrop" id="pass_modal" onclick="if(event.target===this) closePassModal()">
+    <div class="pass-ticket">
+        <div class="pass-header">
+            <div style="font-size:0.78rem; letter-spacing:0.08em; opacity:0.85;">SMART GATE ACCESS PASS</div>
+            <h2 id="m_ref" style="margin:4px 0 0; color:#fff;">PRK-XXXX</h2>
+        </div>
+        <div class="pass-body">
+            <div class="qr-box" id="qr_grid"></div>
+            <p style="text-align:center; font-size:0.78rem; color:var(--muted); margin-bottom:14px;">Scan at automated boom barrier on entry & exit</p>
+            <p><b>Location:</b> <span id="m_loc"></span></p>
+            <p><b>Assigned Bay:</b> <span id="m_slot"></span></p>
+            <p><b>Vehicle No:</b> <span id="m_veh"></span></p>
+            <p style="margin-bottom:16px;"><b>Valid Window:</b> <span id="m_win"></span></p>
+            <button type="button" class="btn" style="width:100%;" onclick="closePassModal()">Close Pass</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function openPassModal(btn) {
+    document.getElementById('m_ref').textContent = btn.dataset.ref;
+    document.getElementById('m_loc').textContent = btn.dataset.loc;
+    document.getElementById('m_slot').textContent = btn.dataset.slot;
+    document.getElementById('m_veh').textContent = btn.dataset.veh;
+    document.getElementById('m_win').textContent = btn.dataset.win;
+
+    const qr = document.getElementById('qr_grid');
+    qr.innerHTML = '';
+    const seed = btn.dataset.ref;
+    for (let i = 0; i < 25; i++) {
+        const cell = document.createElement('div');
+        const on = (seed.charCodeAt(i % seed.length) + i) % 2 === 0;
+        cell.className = 'qr-cell' + (on ? '' : ' off');
+        qr.appendChild(cell);
+    }
+    document.getElementById('pass_modal').classList.add('open');
+}
+function closePassModal() {
+    document.getElementById('pass_modal').classList.remove('open');
+}
+</script>
+{% endblock %}

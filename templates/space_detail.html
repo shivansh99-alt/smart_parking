@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="/" style="color:var(--primary); text-decoration:none; font-size:0.9rem; font-weight:600;">← Back to all spaces</a>
+<h1 style="margin-top:8px;">{{ location['name'] }}</h1>
+<p class="subtitle">{{ location['city'] }} • {{ location['address'] }} • Hosted by <b>{{ location['host_name'] }}</b></p>
+
+{% if is_own_listing %}
+<div class="alert alert-info">
+    This is your own listed parking space. <a href="/dashboard">Manage this listing in your Host Dashboard →</a>
+</div>
+{% endif %}
+
+<div class="booking-split">
+    <!-- LEFT COLUMN: Time Window & Interactive Painted Parking Lot -->
+    <div>
+        <div class="card">
+            <h3>1. Arrival Time & Duration</h3>
+            <form method="GET" class="form-row" style="margin-bottom:0; align-items:flex-end;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Arrival Date & Time</label>
+                    <input type="datetime-local" id="start_time" name="start_time" value="{{ selected_start }}" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Duration (Hours)</label>
+                    <input type="number" id="hours" name="hours" min="1" max="24" value="{{ selected_hours }}" required>
+                </div>
+                <button type="submit" class="btn btn-outline">Update Slots</button>
+            </form>
+        </div>
+
+        <div class="card" id="booking_box"
+             data-base-rate="{{ location['base_rate'] }}"
+             data-hours="{{ selected_hours }}"
+             data-start="{{ selected_start }}">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h3 style="margin:0;">2. Pick a Parking Bay</h3>
+                <div class="chip-bar" style="margin-top:0;">
+                    <button type="button" class="chip active" onclick="filterBayType(this, 'ALL')">All Bays</button>
+                    <button type="button" class="chip" onclick="filterBayType(this, 'Standard 4W')">4-Wheeler</button>
+                    <button type="button" class="chip" onclick="filterBayType(this, '2-Wheeler')">2-Wheeler</button>
+                    <button type="button" class="chip" onclick="filterBayType(this, 'EV Charging')">EV</button>
+                </div>
+            </div>
+
+            <form method="POST">
+                <input type="hidden" name="start_time" value="{{ selected_start }}">
+                <input type="hidden" name="hours" value="{{ selected_hours }}">
+                <input type="hidden" id="selected_slot_id" name="slot_id" required>
+
+                <div class="lot-asphalt">
+                    <div class="slot-grid">
+                        {% for s in slots %}
+                        <div class="slot-card {{ 'available' if s.is_available else 'unavailable' }}"
+                             data-available="{{ '1' if s.is_available else '0' }}"
+                             data-id="{{ s.id }}"
+                             data-code="{{ s.slot_code }}"
+                             data-type="{{ s.slot_type }}">
+                            <div class="slot-icon">
+                                {% if s.slot_type == 'EV Charging' %}⚡
+                                {% elif s.slot_type == '2-Wheeler' %}🏍️
+                                {% else %}🚗{% endif %}
+                            </div>
+                            <div class="slot-code">{{ s.slot_code }}</div>
+                            <div class="slot-type">{{ s.slot_type }}</div>
+                            {% if not s.is_active %}
+                                <span class="badge badge-amber">Maintenance</span>
+                            {% elif s.is_available %}
+                                <span class="badge badge-green">Open</span>
+                            {% else %}
+                                <span class="badge badge-red">Booked</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {% if not is_own_listing %}
+                <div class="form-row" style="align-items:flex-end; margin-top:14px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Vehicle Registration Number</label>
+                        <input type="text" name="vehicle_number" placeholder="e.g. HP 01 A 4321" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <div id="live_summary" style="font-size:0.9rem; color:var(--muted);">
+                            Click an open bay above to see fare.
+                        </div>
+                    </div>
+                    <button type="submit" class="btn">Proceed to Pay →</button>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Side-by-Side Live Interactive Map & Location Details -->
+    <div class="card" style="position:sticky; top:76px;">
+        <h3>📍 Exact Parking Location</h3>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:8px;">{{ location['address'] }}, {{ location['city'] }}</p>
+
+        <iframe class="map-frame"
+                loading="lazy"
+                src="https://www.openstreetmap.org/export/embed.html?bbox={{ location['longitude'] - 0.01 }}%2C{{ location['latitude'] - 0.008 }}%2C{{ location['longitude'] + 0.01 }}%2C{{ location['latitude'] + 0.008 }}&layer=mapnik&marker={{ location['latitude'] }}%2C{{ location['longitude'] }}">
+        </iframe>
+
+        <div style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+            <b>GPS Coordinates:</b> {{ location['latitude'] }}, {{ location['longitude'] }}<br>
+            <b>Base Rate:</b> ₹{{ location['base_rate'] }}/hr (incl. peak & GST calculation at checkout)
+        </div>
+        <a href="https://www.google.com/maps?q={{ location['latitude'] }},{{ location['longitude'] }}"
+           target="_blank" class="btn btn-outline" style="width:100%;">
+            Open Turn-by-Turn Navigation ↗
+        </a>
+    </div>
+</div>
+
+<script>
+const box = document.getElementById('booking_box');
+const baseRate = parseFloat(box.dataset.baseRate);
+const hours = parseInt(box.dataset.hours, 10);
+const startHour = new Date(box.dataset.start).getHours();
+const isPeak = (startHour >= 9 && startHour <= 11) || (startHour >= 17 && startHour <= 20);
+
+function filterBayType(btn, type) {
+    document.querySelectorAll('#booking_box .chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.slot-card').forEach(card => {
+        card.style.display = (type === 'ALL' || card.dataset.type === type) ? 'block' : 'none';
+    });
+}
+
+document.querySelectorAll('.slot-card').forEach(card => {
+    card.addEventListener('click', function () {
+        if (this.dataset.available !== '1') return;
+
+        document.querySelectorAll('.slot-card').forEach(c => c.classList.remove('selected'));
+        this.classList.add('selected');
+        document.getElementById('selected_slot_id').value = this.dataset.id;
+
+        const code = this.dataset.code;
+        const type = this.dataset.type;
+        const typeMult = type === 'EV Charging' ? 1.3 : (type === '2-Wheeler' ? 0.5 : 1.0);
+        const peakMult = isPeak ? 1.25 : 1.0;
+        const subtotal = baseRate * hours * typeMult * peakMult;
+        const total = (subtotal * 1.18).toFixed(2);
+
+        const summary = document.getElementById('live_summary');
+        if (summary) {
+            summary.innerHTML =
+                `Bay <b>${code}</b> (${type})<br>Total (incl. GST${isPeak ? ' + Peak' : ''}): <b style="color:var(--primary); font-size:1.05rem;">₹${total}</b>`;
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Illustrated Hero Banner -->
+<div class="hero">
+    <div>
+        <span class="hero-pill">Real-Time Urban Mobility</span>
+        <h1>Park Smarter. Earn From Empty Spaces.</h1>
+        <p>Locate live parking bays near your destination with GPS distance sorting, instant slot locking, and seamless online payments—or list your own driveway for hourly income.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="#search-hub" class="btn btn-light">Find Parking Now</a>
+            <a href="/host" class="btn" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.35);">+ Rent Out Your Space</a>
+        </div>
+    </div>
+    <div class="hero-art">
+        <img src="{{ url_for('static', filename='hero-parking.svg') }}" alt="Smart Urban Parking Illustration">
+    </div>
+</div>
+
+<!-- Sustainability & Live Impact Counters -->
+<div class="stats-bar">
+    <div class="stat-box">
+        <div class="label">Verified Parking Hubs</div>
+        <div class="value">{{ locations | length }}</div>
+    </div>
+    <div class="stat-box">
+        <div class="label">Search Time Saved</div>
+        <div class="value">{{ sustainability.time_saved_mins }} mins</div>
+    </div>
+    <div class="stat-box">
+        <div class="label">Fuel Conserved</div>
+        <div class="value">{{ sustainability.fuel_saved_liters }} L</div>
+    </div>
+    <div class="stat-box">
+        <div class="label">CO₂ Emissions Cut</div>
+        <div class="value">{{ sustainability.co2_saved_kg }} kg</div>
+    </div>
+</div>
+
+<!-- Instant Search + GPS Sorting -->
+<div class="card" id="search-hub">
+    <form method="GET" action="/" class="form-row" style="margin-bottom:0; align-items:flex-end;">
+        <div class="form-group" style="margin-bottom:0; flex:2;">
+            <label>Instant Filter by City, Area, or Space Name</label>
+            <input type="text" id="instant_search" name="city" placeholder="Type to filter live (e.g. Shimla, Mall Road, EV)..." value="{{ city_filter }}">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label>Your Latitude</label>
+            <input type="text" id="lat" name="lat" placeholder="31.1048" value="{{ user_lat }}">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label>Your Longitude</label>
+            <input type="text" id="lon" name="lon" placeholder="77.1734" value="{{ user_lon }}">
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline" onclick="detectLocation()">Use GPS</button>
+            <button type="submit" class="btn">Sort Nearest</button>
+        </div>
+    </form>
+
+    <!-- Instant City Quick-Chips -->
+    <div class="chip-bar">
+        <button type="button" class="chip active" onclick="filterByChip(this, '')">All Cities</button>
+        <button type="button" class="chip" onclick="filterByChip(this, 'shimla')">Shimla</button>
+        <button type="button" class="chip" onclick="filterByChip(this, 'chandigarh')">Chandigarh</button>
+        <button type="button" class="chip" onclick="filterByChip(this, 'solan')">Solan</button>
+        <button type="button" class="chip" onclick="filterByChip(this, 'ev')">EV Charging Only</button>
+    </div>
+</div>
+
+<!-- Parking Space Cards -->
+<div class="grid-2" id="listings_grid">
+    {% for loc in locations %}
+    <div class="card listing-card"
+         data-search="{{ (loc.name + ' ' + loc.city + ' ' + loc.address + (' ev' if loc.has_ev else '')) | lower }}"
+         style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+                <h3 style="margin:0;">{{ loc.name }}</h3>
+                {% if loc.available_slots > 0 %}
+                    <span class="badge badge-green">{{ loc.available_slots }}/{{ loc.total_slots }} Open</span>
+                {% else %}
+                    <span class="badge badge-red">Full</span>
+                {% endif %}
+            </div>
+            <p style="font-size:0.88rem; color:var(--muted); margin-bottom:8px;">
+                📍 {{ loc.city }} • {{ loc.address }}
+                {% if loc.distance_km is not none %} • <b style="color:var(--primary);">{{ loc.distance_km }} km away</b>{% endif %}
+            </p>
+            <p style="font-size:0.9rem; margin-bottom:12px;">{{ loc.description or "Verified urban parking space." }}</p>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+                <span class="badge badge-blue">Host: {{ loc.host_name }}</span>
+                {% if loc.has_cctv %}<span class="badge badge-amber">24/7 CCTV</span>{% endif %}
+                {% if loc.has_ev %}<span class="badge badge-green">⚡ EV Charger</span>{% endif %}
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px solid var(--border);">
+            <div><span style="font-size:1.2rem; font-weight:800; color:var(--navy);">₹{{ loc.base_rate }}</span> <span style="font-size:0.85rem; color:var(--muted);">/ hr</span></div>
+            <div style="display:flex; gap:8px;">
+                {% if session.get('user_id') == loc.owner_id %}
+                    <a href="/dashboard" class="btn btn-outline btn-sm">Manage Your Listing</a>
+                {% else %}
+                    <a href="/location/{{ loc.id }}" class="btn btn-sm">Select Bay & Map →</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="card"><p>No parking spaces listed yet. <a href="/host">Upload the first space →</a></p></div>
+    {% endfor %}
+</div>
+
+<script>
+const searchInput = document.getElementById('instant_search');
+const cards = document.querySelectorAll('.listing-card');
+
+function applyLiveFilter(term) {
+    const q = term.trim().toLowerCase();
+    cards.forEach(card => {
+        const text = card.dataset.search || '';
+        card.style.display = text.includes(q) ? 'flex' : 'none';
+    });
+}
+
+searchInput.addEventListener('input', (e) => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    applyLiveFilter(e.target.value);
+});
+
+function filterByChip(btn, keyword) {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    searchInput.value = keyword;
+    applyLiveFilter(keyword);
+}
+
+function detectLocation() {
+    if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            document.getElementById('lat').value = pos.coords.latitude.toFixed(4);
+            document.getElementById('lon').value = pos.coords.longitude.toFixed(4);
+        },
+        () => alert("Could not fetch GPS. Enter coordinates manually (e.g. 31.1048, 77.1734).")
+    );
+}
+</script>
+{% endblock %}

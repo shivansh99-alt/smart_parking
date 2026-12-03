@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Rent Out Your Parking Space</h1>
+<p class="subtitle">Publish your driveway, garage, or commercial lot in two quick steps.</p>
+
+<div class="booking-split">
+    <div class="card">
+        <div class="stepper">
+            <div class="step-pill active" id="pill-1">Step 1: Location & Address</div>
+            <div class="step-pill" id="pill-2">Step 2: Bays & Hourly Pricing</div>
+        </div>
+
+        <form method="POST">
+            <!-- STEP 1 -->
+            <div id="step-1">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Listing Title</label>
+                        <input type="text" id="in_name" name="name" placeholder="e.g. Jakhu Covered Driveway" required oninput="updatePreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>City</label>
+                        <input type="text" id="in_city" name="city" placeholder="e.g. Shimla" required oninput="updatePreview()">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Street Address & Landmark</label>
+                    <input type="text" id="in_address" name="address" placeholder="e.g. Near Ridge, Upper Mall Road" required oninput="updatePreview()">
+                </div>
+
+                <div class="form-group">
+                    <label>Access Notes for Drivers</label>
+                    <textarea id="in_desc" name="description" rows="2" placeholder="Covered roof, 24/7 watchman, easy entry..." oninput="updatePreview()"></textarea>
+                </div>
+
+                <div class="form-row" style="align-items:flex-end;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Latitude</label>
+                        <input type="number" step="any" id="host_lat" name="latitude" placeholder="31.1048" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Longitude</label>
+                        <input type="number" step="any" id="host_lon" name="longitude" placeholder="77.1734" required>
+                    </div>
+                    <button type="button" class="btn btn-outline" onclick="fillHostGPS()">Auto-Fill GPS</button>
+                </div>
+
+                <div style="margin-top:20px; text-align:right;">
+                    <button type="button" class="btn" onclick="goStep(2)">Next: Bays & Pricing →</button>
+                </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div id="step-2" style="display:none;">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Hourly Base Rate (₹)</label>
+                        <input type="number" step="1" min="10" id="in_rate" name="base_rate" value="40" required oninput="updatePreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>4-Wheeler Bays</label>
+                        <input type="number" min="0" id="in_4w" name="num_4w" value="2" required oninput="updatePreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>2-Wheeler Bays</label>
+                        <input type="number" min="0" id="in_2w" name="num_2w" value="2" required oninput="updatePreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>EV Charging Bays</label>
+                        <input type="number" min="0" id="in_ev" name="num_ev" value="1" required oninput="updatePreview()">
+                    </div>
+                </div>
+
+                <div style="margin: 12px 0 20px;">
+                    <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+                        <input type="checkbox" name="has_cctv" checked> 24/7 CCTV Security Enabled
+                    </label>
+                </div>
+
+                <div style="display:flex; justify-content:space-between;">
+                    <button type="button" class="btn btn-outline" onclick="goStep(1)">← Back</button>
+                    <button type="submit" class="btn">Publish Space Live ✓</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- LIVE PREVIEW CARD -->
+    <div class="card">
+        <span class="badge badge-blue" style="margin-bottom:10px;">Live Driver Preview</span>
+        <h3 id="prev_name">Your Parking Space Title</h3>
+        <p id="prev_loc" style="font-size:0.88rem; color:var(--muted); margin-bottom:8px;">📍 City • Street Address</p>
+        <p id="prev_desc" style="font-size:0.9rem; margin-bottom:14px;">Your access notes and highlights will appear here.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px solid var(--border);">
+            <div><span id="prev_rate" style="font-size:1.25rem; font-weight:800;">₹40</span> <span style="color:var(--muted); font-size:0.85rem;">/ hr</span></div>
+            <span id="prev_bays" class="badge badge-green">5 Total Bays</span>
+        </div>
+    </div>
+</div>
+
+<script>
+function goStep(step) {
+    document.getElementById('step-1').style.display = step === 1 ? 'block' : 'none';
+    document.getElementById('step-2').style.display = step === 2 ? 'block' : 'none';
+    document.getElementById('pill-1').classList.toggle('active', step === 1);
+    document.getElementById('pill-2').classList.toggle('active', step === 2);
+}
+
+function updatePreview() {
+    document.getElementById('prev_name').textContent = document.getElementById('in_name').value || 'Your Parking Space Title';
+    const city = document.getElementById('in_city').value || 'City';
+    const addr = document.getElementById('in_address').value || 'Street Address';
+    document.getElementById('prev_loc').textContent = `📍 ${city} • ${addr}`;
+    document.getElementById('prev_desc').textContent = document.getElementById('in_desc').value || 'Your access notes and highlights will appear here.';
+    document.getElementById('prev_rate').textContent = '₹' + (document.getElementById('in_rate').value || '40');
+
+    const total = (parseInt(document.getElementById('in_4w').value || 0, 10) +
+                   parseInt(document.getElementById('in_2w').value || 0, 10) +
+                   parseInt(document.getElementById('in_ev').value || 0, 10));
+    document.getElementById('prev_bays').textContent = `${total} Total Bays`;
+}
+
+function fillHostGPS() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+            document.getElementById('host_lat').value = pos.coords.latitude.toFixed(4);
+            document.getElementById('host_lon').value = pos.coords.longitude.toFixed(4);
+        });
+    }
+}
+</script>
+{% endblock %}

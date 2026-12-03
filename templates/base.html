@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ParkShare — Smart Urban Parking{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="brand"><span class="brand-badge">P</span> Park<span>Share</span></a>
+        <div class="nav-links">
+            <a href="/">Explore Spaces</a>
+            <a href="/host">+ List Your Space</a>
+            {% if session.get('user_id') %}
+                <a href="/my_bookings">My Passes</a>
+                <a href="/dashboard">Host Dashboard</a>
+                {% if session.get('role') == 'admin' %}
+                    <a href="/admin">Smart City IoT</a>
+                {% endif %}
+                <span style="color:#93c5fd; font-weight:600;">{{ session['user_name'] }}</span>
+                <a href="/logout" class="btn btn-sm" style="background:#334155;">Logout</a>
+            {% else %}
+                <a href="/auth" class="btn btn-sm">Sign In / Join</a>
+            {% endif %}
+        </div>
+    </nav>
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+</body>
+</html>

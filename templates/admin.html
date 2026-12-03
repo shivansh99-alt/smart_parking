@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h1>Smart City Integration & IoT Panel</h1>
+        <p class="subtitle" style="margin-bottom:0;">Real-time urban sensor simulation and security audit logs.</p>
+    </div>
+    <a href="/api/v1/smart-city/status" target="_blank" class="btn btn-outline">View Live JSON API</a>
+</div>
+
+<div class="card table-wrap">
+    <h3>IoT Ground Sensor Simulator</h3>
+    <table>
+        <tr><th>City</th><th>Space</th><th>Slot</th><th>Type</th><th>Sensor State</th><th>Simulate</th></tr>
+        {% for s in all_slots %}
+        <tr>
+            <td>{{ s['city'] }}</td>
+            <td>{{ s['location_name'] }}</td>
+            <td><b>{{ s['slot_code'] }}</b></td>
+            <td>{{ s['slot_type'] }}</td>
+            <td>{% if s['sensor_occupied'] %}<span class="badge badge-red">Occupied</span>{% else %}<span class="badge badge-green">Vacant</span>{% endif %}</td>
+            <td>
+                <form method="POST">
+                    <input type="hidden" name="slot_id" value="{{ s['id'] }}">
+                    <input type="hidden" name="sensor_state" value="{{ 0 if s['sensor_occupied'] else 1 }}">
+                    <button type="submit" class="btn btn-outline btn-sm">{{ "Car Exit" if s['sensor_occupied'] else "Car Arrival" }}</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+
+<div class="card table-wrap">
+    <h3>System Audit Logs</h3>
+    <table>
+        <tr><th>Timestamp</th><th>User</th><th>Action</th><th>Details</th></tr>
+        {% for l in logs %}
+        <tr>
+            <td>{{ l['timestamp'] }}</td>
+            <td>{{ l['user_email'] }}</td>
+            <td><span class="badge badge-blue">{{ l['action'] }}</span></td>
+            <td>{{ l['details'] }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h1>My Hosted Parking Spaces</h1>
+        <p class="subtitle" style="margin-bottom:0;">Manage your uploaded spaces, slot availability, and guest reservations.</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a href="/export_csv" class="btn btn-outline">Export CSV</a>
+        <a href="/host" class="btn">+ Upload New Space</a>
+    </div>
+</div>
+
+<div class="stats-bar">
+    <div class="stat-box"><div class="label">Listed Spaces</div><div class="value">{{ locations | length }}</div></div>
+    <div class="stat-box"><div class="label">Total Slots</div><div class="value">{{ slots | length }}</div></div>
+    <div class="stat-box"><div class="label">Active Guests</div><div class="value">{{ active_bookings }}</div></div>
+    <div class="stat-box"><div class="label">Total Earnings</div><div class="value">₹{{ total_revenue }}</div></div>
+</div>
+
+<div class="card table-wrap">
+    <h3>Slot Availability Controls</h3>
+    <table>
+        <tr><th>Space</th><th>Slot</th><th>Type</th><th>Status</th><th>Action</th></tr>
+        {% for s in slots %}
+        <tr>
+            <td>{{ s['location_name'] }}</td>
+            <td><b>{{ s['slot_code'] }}</b></td>
+            <td>{{ s['slot_type'] }}</td>
+            <td>{% if s['is_active'] %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-amber">Maintenance</span>{% endif %}</td>
+            <td>
+                <form method="POST">
+                    <input type="hidden" name="form_type" value="toggle_slot">
+                    <input type="hidden" name="slot_id" value="{{ s['id'] }}">
+                    <button type="submit" class="btn btn-outline btn-sm">{{ "Disable" if s['is_active'] else "Enable" }}</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">You haven't uploaded any parking spaces yet. <a href="/host">Upload your first space →</a></td></tr>
+        {% endfor %}
+    </table>
+</div>
+
+<div class="card table-wrap">
+    <h3>Reservations on Your Spaces</h3>
+    <table>
+        <tr><th>Pass ID</th><th>Guest</th><th>Space & Slot</th><th>Vehicle</th><th>Window</th><th>Earned</th><th>Status</th><th>Action</th></tr>
+        {% for b in bookings %}
+        <tr>
+            <td><b>{{ b['booking_ref'] }}</b></td>
+            <td>{{ b['driver_name'] }}<br><small style="color:var(--muted);">{{ b['driver_phone'] }}</small></td>
+            <td>{{ b['location_name'] }} • <b>{{ b['slot_code'] }}</b></td>
+            <td>{{ b['vehicle_number'] }}</td>
+            <td>{{ b['start_time'] }} → {{ b['end_time'] }}</td>
+            <td><b>₹{{ b['total_amount'] }}</b></td>
+            <td>{{ b['booking_status'] }}</td>
+            <td>
+                {% if b['booking_status'] == 'Confirmed' %}
+                <form method="POST" action="/booking_action/{{ b['id'] }}">
+                    <input type="hidden" name="action" value="checkout">
+                    <input type="hidden" name="redirect_to" value="dashboard">
+                    <button type="submit" class="btn btn-sm">Mark Exited</button>
+                </form>
+                {% else %}—{% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">No bookings on your spaces yet.</td></tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}
